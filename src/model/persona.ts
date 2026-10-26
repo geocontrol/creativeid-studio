@@ -14,7 +14,7 @@
 
 import { randomBytes } from "node:crypto";
 import { LEXICON_LIMITS as L } from "./limits.js";
-import { isTid, nextTid } from "./tid.js";
+import { isRecordKey, nextTid } from "./tid.js";
 import {
   ConnectionInput,
   ConnectionNode,
@@ -466,7 +466,7 @@ const isProfile = (n: GraphNode): n is ProfileNode => n["@id"] === "#me";
 const isWork = (n: GraphNode): n is WorkNode => n["@id"].startsWith("#work-");
 const isConnection = (n: GraphNode): n is ConnectionNode => n["@id"].startsWith("#claim-");
 
-/** The local id (TID) of a work or connection node. */
+/** The local id (its record key: a TID unless imported) of a work or connection node. */
 export function localIdOf(node: WorkNode | ConnectionNode): string {
   return node["@id"].slice(node["@id"].indexOf("-") + 1);
 }
@@ -573,7 +573,7 @@ export function updateProfile(
 
 export interface AddOptions {
   now?: Date;
-  /** Supply a TID (e.g. when importing); one is generated otherwise. */
+  /** Supply a record key (e.g. when importing); one is generated otherwise. */
   id?: string;
 }
 
@@ -586,8 +586,8 @@ export function addWork(
   assertValid(validateWorkInput(workInput));
   const now = options.now ?? new Date();
   const id = options.id ?? nextTid(now);
-  if (!isTid(id)) {
-    throw new PersonaValidationError([{ path: "work.id", message: `"${id}" is not a TID.` }]);
+  if (!isRecordKey(id)) {
+    throw new PersonaValidationError([{ path: "work.id", message: `"${id}" is not a valid record key.` }]);
   }
   if (findWork(doc, id)) {
     throw new PersonaValidationError([{ path: "work.id", message: `Work "${id}" already exists.` }]);
@@ -629,8 +629,8 @@ export function addConnection(
   assertValid(report);
   const now = options.now ?? new Date();
   const id = options.id ?? nextTid(now);
-  if (!isTid(id)) {
-    throw new PersonaValidationError([{ path: "connection.id", message: `"${id}" is not a TID.` }]);
+  if (!isRecordKey(id)) {
+    throw new PersonaValidationError([{ path: "connection.id", message: `"${id}" is not a valid record key.` }]);
   }
   if (findConnection(doc, id)) {
     throw new PersonaValidationError([
@@ -720,11 +720,11 @@ export function validateDocument(doc: PersonaDocument): ValidationReport {
   };
   profiles.forEach((p) => merge(validateProfileInput(toProfileInput(p))));
   graph.filter(isWork).forEach((w, i) => {
-    if (!isTid(localIdOf(w))) errors.push({ path: `works[${i}]`, message: "Id is not a TID." });
+    if (!isRecordKey(localIdOf(w))) errors.push({ path: `works[${i}]`, message: "Id is not a valid record key." });
     merge(validateWorkInput(toWorkInput(w), `works[${i}]`));
   });
   graph.filter(isConnection).forEach((c, i) => {
-    if (!isTid(localIdOf(c))) errors.push({ path: `connections[${i}]`, message: "Id is not a TID." });
+    if (!isRecordKey(localIdOf(c))) errors.push({ path: `connections[${i}]`, message: "Id is not a valid record key." });
     merge(validateConnectionInput(toConnectionInput(c), `connections[${i}]`));
   });
   return { valid: errors.length === 0, errors, warnings };

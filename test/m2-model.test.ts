@@ -287,7 +287,8 @@ describe("M2 · documents", () => {
     const doc = sample();
     const { document, id } = addWork(doc, { title: "One" }, { now: T0 });
     assert.deepEqual(errorsOf(() => addWork(document, { title: "Two" }, { id })), ["work.id"]);
-    assert.deepEqual(errorsOf(() => addWork(document, { title: "Two" }, { id: "abc" })), ["work.id"]);
+    assert.deepEqual(errorsOf(() => addWork(document, { title: "Two" }, { id: ".." })), ["work.id"]);
+    assert.deepEqual(errorsOf(() => addWork(document, { title: "Two" }, { id: "a/b" })), ["work.id"]);
   });
 
   it("updateProfile replaces fields and keeps the created date", () => {

@@ -21,6 +21,7 @@ Open **http://localhost:3400**.
 ## What's in the studio
 
 - **Personas.** As many as you need (a stage name and a legal name can be two). Switch between them at the top. Each is one file in `data/personas/`; moving one to the trash puts it in `data/personas/.trash/`. An older single-persona `data/persona.jsonld` is imported on first start and kept as `persona.v1.jsonld.bak`.
+- **Import.** Already published a persona from the [CultureBlocs web page](https://www.cultureblocs.com/persona/), Easel or another studio? *New persona → Already published one?* reads the account (no password, nothing changed there) and makes a local persona from its profile, works and connections, linked to that account. Publishing then updates the same records in place, keeping their keys and `createdAt`. Fields the studio can't edit yet (such as images on a work) are listed, and stay on the account unless that record is edited and published here.
 - **Profile, Works, Connections.** Plain forms; disciplines and tags in your own words. Connections take a handle, DID or `at://` link — **Look up** finds the DID, or pins a record to its current version (CID).
 - **Private.** Details kept in the persona's file and never published. Suggestions come from your Storage guide answers.
 - **Publish.** AT Protocol (shows what will change before you publish), a downloadable file, or a Solid Pod. **Try it locally** publishes to built-in sandboxes, so you can see the whole flow without an account.

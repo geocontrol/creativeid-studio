@@ -3,6 +3,7 @@
  *
  *   GET    /api/personas                                   list
  *   POST   /api/personas                                   create (ProfileInput)
+ *   POST   /api/personas/import                            { account } — a persona already published to an AT Protocol account
  *   GET    /api/personas/:id                               one persona, with previews
  *   PUT    /api/personas/:id                               replace profile (ProfileInput)
  *   DELETE /api/personas/:id                               move to .trash
@@ -20,7 +21,7 @@
  *   GET    /api/resolve?q=<handle | DID | at:// URI>            look up a connection target
  *   GET    /api/settings · PUT /api/settings                     { indexes: [...] } directories to tell on publish
  *
- * Only the publish and resolve routes touch the network.
+ * Only the publish, import and resolve routes touch the network.
  */
 
 import { IncomingMessage, ServerResponse } from "node:http";
@@ -52,6 +53,7 @@ import {
   WorkInput,
 } from "./model/index.js";
 import { planPublish, RecordValidationError, toAtprotoRecords } from "./atproto/records.js";
+import { ImportError, personaFromAccount, readAccount } from "./atproto/import.js";
 import { serializePersona, toPublicJsonLd, toTurtle } from "./rdf.js";
 import { publishStaticExport, StaticExportFormat } from "./adapters/static.js";
 import {
@@ -310,6 +312,33 @@ export async function handleApi(
         sendJson(res, 201, { persona: view(doc), previews: previewsFor(doc) });
         return true;
       }
+    }
+
+    // --- import from an account ---------------------------------------------
+    if (path === `${P}/import` && method === "POST") {
+      const body = await readJsonBody<{ account?: string }>(req);
+      const account = body.account?.trim();
+      if (!account) throw new HttpError(400, "Add the handle or DID of the account to import from.");
+      try {
+        const contents = await readAccount(account, { fetchImpl: ctx.fetchImpl });
+        const existing = await library.findByDid(contents.did);
+        if (existing) {
+          throw new HttpError(
+            409,
+            `The persona "${existing.name}" already publishes to ${contents.handle ?? contents.did}. Open it instead; each account holds one persona.`,
+            { personaId: existing.personaId }
+          );
+        }
+        const { document, report } = personaFromAccount(contents);
+        const doc = await library.createFrom(document);
+        sendJson(res, 201, { persona: view(doc), previews: previewsFor(doc), report });
+      } catch (err) {
+        if (err instanceof ImportError) throw new HttpError(err.status, err.message);
+        if (err instanceof ResolveError) throw new HttpError(404, err.message);
+        if (err instanceof HttpError) throw err;
+        throw new HttpError(502, `Couldn't read that account: ${(err as Error).message}`);
+      }
+      return true;
     }
 
     // --- one persona -------------------------------------------------------

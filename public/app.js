@@ -78,6 +78,7 @@ class ApiError extends Error {
     super(body?.error || `Request failed (${status})`);
     this.status = status;
     this.issues = body?.issues || [];
+    this.body = body || {};
   }
 }
 
@@ -346,6 +347,9 @@ async function applyPersona(persona) {
 // ------------------------------------------------------------------ welcome
 
 function showWelcome(first) {
+  $("import-report").hidden = true;
+  $("import-error").textContent = "";
+  $("import-account").value = "";
   $("welcome").hidden = false;
   $("studio").hidden = true;
   $("switcher").hidden = first;
@@ -380,6 +384,73 @@ $("welcome-form").addEventListener("submit", async (e) => {
   } catch (err) {
     $("welcome-error").textContent = describeIssues(err);
   }
+});
+
+$("import-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const account = $("import-account").value.trim();
+  const errEl = $("import-error");
+  errEl.textContent = "";
+  if (!account) {
+    errEl.textContent = "Add the handle or DID of the account to import from.";
+    $("import-account").setAttribute("aria-invalid", "true");
+    return;
+  }
+  $("import-account").removeAttribute("aria-invalid");
+  const btn = $("import-btn");
+  btn.disabled = true;
+  btn.textContent = "Importing…";
+  try {
+    const { persona, report } = await api("POST", "/api/personas/import", { account });
+    await loadPersonas(persona.personaId);
+    showImportReport(report);
+  } catch (err) {
+    if (err.status === 409 && err.body?.personaId) {
+      errEl.textContent = `${err.message}`;
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "btn btn-quiet";
+      open.textContent = "Open it";
+      open.addEventListener("click", () => openPersona(err.body.personaId));
+      errEl.append(" ", open);
+    } else {
+      errEl.textContent = err.message;
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Import";
+  }
+});
+
+const FIELD_WORDS = { images: "images", "based.geo": "a map location", "based.did": "a place account", externalIds: "identifiers", credits: "credits" };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function showImportReport(report) {
+  const who = report.handle ? `@${report.handle}` : report.did;
+  const { works, connections } = report.imported;
+  $("import-report-summary").textContent =
+    `The profile, ${plural(works, "work", "works")} and ${plural(connections, "connection", "connections")} from ${who} are now this persona. ` +
+    "It is linked to that account: publishing updates the same records, and only what you change is sent.";
+  const list = $("import-report-list");
+  list.replaceChildren();
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  for (const s of report.skipped) {
+    const li = document.createElement("li");
+    li.textContent = `${cap(s.label)} wasn't imported and is left on the account as it is. ${s.reason}`;
+    list.append(li);
+  }
+  for (const n of report.notKept) {
+    const li = document.createElement("li");
+    const what = n.fields.map((f) => FIELD_WORDS[f] || f).join(", ");
+    li.textContent = `${cap(n.label)} has ${what}, which the studio can't edit yet. The account keeps ${n.fields.length === 1 ? "it" : "them"}, unless you change ${n.label} here and publish.`;
+    list.append(li);
+  }
+  list.hidden = !list.children.length;
+  $("import-report").hidden = false;
+  $("import-report").focus();
+}
+$("import-report-close").addEventListener("click", () => {
+  $("import-report").hidden = true;
+  $("main").focus();
 });
 
 $("welcome-cancel").addEventListener("click", () => openPersona(state.id));
@@ -516,7 +587,7 @@ function renderWorks() {
         h("div", { class: "item-actions" },
           h("button", { type: "button", class: "btn-link", onclick: () => openWorkForm(w) }, "Edit"),
           removeButton(`Remove ${w.title}`, "Removed works are also removed from AT Protocol the next time you publish.",
-            async () => applyPersona((await api("DELETE", `/api/personas/${encodeURIComponent(state.id)}/works/${w.id}`)).persona))));
+            async () => applyPersona((await api("DELETE", `/api/personas/${encodeURIComponent(state.id)}/works/${encodeURIComponent(w.id)}`)).persona))));
     })
   );
 }
@@ -586,7 +657,7 @@ $("work-form").addEventListener("submit", async (e) => {
     const base = `/api/personas/${encodeURIComponent(state.id)}/works`;
     const { persona } = state.editingWork === "new"
       ? await api("POST", base, input)
-      : await api("PUT", `${base}/${state.editingWork}`, input);
+      : await api("PUT", `${base}/${encodeURIComponent(state.editingWork)}`, input);
     closeWorkForm();
     await applyPersona(persona);
   } catch (err) {
@@ -625,7 +696,7 @@ function renderConnections() {
         h("div", { class: "item-actions" },
           h("button", { type: "button", class: "btn-link", onclick: () => openConnForm(c) }, "Edit"),
           removeButton(`Remove connection to ${targetText(c)}`, "Removed connections are also removed from AT Protocol the next time you publish.",
-            async () => applyPersona((await api("DELETE", `/api/personas/${encodeURIComponent(state.id)}/connections/${c.id}`)).persona))));
+            async () => applyPersona((await api("DELETE", `/api/personas/${encodeURIComponent(state.id)}/connections/${encodeURIComponent(c.id)}`)).persona))));
     })
   );
 }
@@ -718,7 +789,7 @@ $("conn-form").addEventListener("submit", async (e) => {
     const input = { subject, relationship, role: $("c-role").value, note: $("c-note").value };
     const { persona } = state.editingConn === "new"
       ? await api("POST", base, input)
-      : await api("PUT", `${base}/${state.editingConn}`, input);
+      : await api("PUT", `${base}/${encodeURIComponent(state.editingConn)}`, input);
     closeConnForm();
     await applyPersona(persona);
   } catch (err) {
@@ -952,7 +1023,8 @@ function renderLabel() {
   if (publications?.solid) pubLine.push("a Solid Pod");
   if (publications?.static) pubLine.push("a static file");
 
-  $("wall-label").replaceChildren(
+  // replaceChildren() would print a null as the word "null", so empty parts are dropped first.
+  $("wall-label").replaceChildren(...[
     h("p", { class: "wl-name" }, live.name || "Untitled persona"),
     sub ? h("p", { class: "wl-sub" }, sub.charAt(0).toUpperCase() + sub.slice(1)) : null,
     live.bio
@@ -971,8 +1043,8 @@ function renderLabel() {
             .join("; ").replace(/^\w/, (x) => x.toUpperCase()) + ".")
       : null,
     h("p", { class: "wl-foot" },
-      pubLine.length ? `Published to ${pubLine.join(" and ")}.` : "Only on this computer. Not published anywhere yet.")
-  );
+      pubLine.length ? `Published to ${pubLine.join(" and ")}.` : "Only on this computer. Not published anywhere yet."),
+  ].filter(Boolean));
 }
 
 /** The profile fields as currently typed, so the label updates before saving. */

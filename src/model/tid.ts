@@ -60,3 +60,13 @@ const defaultGenerator = createTidGenerator();
 export function nextTid(now?: Date): string {
   return defaultGenerator.next(now);
 }
+
+/**
+ * A valid AT Protocol record key: 1–512 of [A-Za-z0-9._~:-], not "." or "..".
+ * The studio makes TIDs, but a persona imported from an account keeps the keys
+ * it already has; other CultureBlocs tools (Easel) use 16-character random keys.
+ */
+const RKEY_PATTERN = /^[A-Za-z0-9._~:-]{1,512}$/;
+export function isRecordKey(value: string): boolean {
+  return RKEY_PATTERN.test(value) && value !== "." && value !== "..";
+}

@@ -48,6 +48,24 @@
         <p class="field-error" id="welcome-error" role="alert"></p>
         <button type="button" class="btn btn-quiet" id="welcome-cancel" hidden>Back to my personas</button>
       </form>
+
+      <form id="import-form" class="welcome-form import-form" novalidate>
+        <h3 id="import-title">Already published one?</h3>
+        <p>Bring in a persona you made with the CultureBlocs web page or another studio: its profile, works and connections. It only reads your account; nothing there changes.</p>
+        <label for="import-account">Your handle or DID</label>
+        <div class="inline-row">
+          <input type="text" id="import-account" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you.bsky.social" />
+          <button type="submit" class="btn btn-quiet" id="import-btn">Import</button>
+        </div>
+        <p class="field-error" id="import-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="import-report" id="import-report" hidden aria-labelledby="import-report-title" tabindex="-1">
+      <h2 id="import-report-title">Imported</h2>
+      <p id="import-report-summary"></p>
+      <ul id="import-report-list"></ul>
+      <button type="button" class="btn btn-quiet" id="import-report-close">Done</button>
     </section>
 
     <div class="studio-grid" id="studio" hidden>

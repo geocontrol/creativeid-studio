@@ -143,6 +143,25 @@ export class PersonaLibrary {
     return this.save(doc);
   }
 
+  /** Saves a persona built elsewhere (an import) under a fresh, unused id. */
+  async createFrom(doc: PersonaDocument): Promise<PersonaDocument> {
+    let next = doc;
+    for (let attempt = 0; await this.exists(next["creativeid:personaId"]); attempt++) {
+      if (attempt > 20) throw new Error("Could not find a free persona id.");
+      next = { ...next, "creativeid:personaId": makePersonaId(getProfile(next).name) };
+    }
+    return this.save(next);
+  }
+
+  /** The persona already bound to this AT Protocol account, if any. */
+  async findByDid(did: string): Promise<PersonaSummary | undefined> {
+    for (const s of await this.list()) {
+      const doc = await this.get(s.personaId);
+      if (doc?.["creativeid:publications"].atproto?.did === did) return s;
+    }
+    return undefined;
+  }
+
   /** Validates and atomically writes a persona. */
   async save(doc: PersonaDocument): Promise<PersonaDocument> {
     const path = this.pathFor(doc["creativeid:personaId"]);

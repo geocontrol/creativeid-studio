@@ -493,3 +493,12 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* import from an account */
+.import-form { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.import-form h3 { font-size: 1.125rem; margin: 0; }
+.import-report { max-width: 48rem; margin: 1.5rem auto 0; padding: 1rem 1.25rem; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--ok); border-radius: var(--radius); }
+.import-report h2 { font-size: 1.125rem; margin: 0 0 0.35rem; }
+.import-report p { margin: 0 0 0.5rem; }
+.import-report ul { margin: 0 0 0.75rem; padding-left: 1.25rem; color: var(--muted); font-size: 0.875rem; }
+.import-report li { margin: 0.2rem 0; overflow-wrap: anywhere; }
