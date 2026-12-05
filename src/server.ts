@@ -2,7 +2,8 @@
  * Local-First HTTP Server (`src/server.ts`)
  * Serves the CreativeID Studio UI, the local persona API (./api.ts) and the
  * built-in ATProto / Solid sandboxes used for zero-config publishing tests.
- * Binds to 127.0.0.1 only (see index.ts).
+ * Binds to 127.0.0.1 only (see index.ts); every request first passes
+ * ./localguard.ts (Host, Origin / Sec-Fetch-Site and JSON content-type checks).
  */
 
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -13,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { PersonaLibrary } from "./library.js";
 import { handleApi } from "./api.js";
+import { checkRequest } from "./localguard.js";
 import { SettingsStore } from "./settings.js";
 
 export interface ServerOptions {
@@ -95,6 +97,11 @@ export function createStudioServer(options: ServerOptions = {}): Server {
   return createServer(async (req, res) => {
     try {
       await ready;
+      // Host, cross-site and content-type checks before any route (./localguard.ts).
+      const refused = checkRequest(req, req.socket.localPort ?? 0);
+      if (refused) {
+        return sendJson(res, refused.status, { error: refused.message });
+      }
       const host = req.headers.host ?? "localhost:3000";
       const url = new URL(req.url ?? "/", `http://${host}`);
       const pathname = url.pathname;

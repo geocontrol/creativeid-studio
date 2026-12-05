@@ -264,7 +264,11 @@ describe("M3 · persona API (network switched off)", () => {
     assert.equal(w.status, 400);
     assert.deepEqual(w.json.issues.map((i: any) => i.path), ["work.title"]);
 
-    const junk = await fetch(`${base}/api/personas`, { method: "POST", body: "{oops" });
+    const junk = await fetch(`${base}/api/personas`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{oops",
+    });
     assert.equal(junk.status, 400);
   });
 
